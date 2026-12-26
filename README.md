@@ -64,6 +64,27 @@ All models are trained **strictly on In-Distribution patterns** (`Normal`, `Sing
 - **Probability Calibration (Temperature Scaling)**: Optimal `T = 0.836` lowers ID Expected Calibration Error (ECE) by **33%** (`0.00239 → 0.00160`).
 - **Takeaway**: Naively transferring single-label Energy or MSP OOD scores to multi-label wafer inspection fails badly (`0.54–0.74` AUROC). Using **Expected Defect Multiplicity** cuts FPR@95TPR by **57 percentage points** compared to MSP.
 
+### 4. Multi-Seed Reproducibility (MixedWM38, 3 Seeds: `42 / 123 / 2026`)
+
+| Metric | Mean ± Std (3 Seeds) | Seed 42 | Seed 123 | Seed 2026 |
+| --- | ---: | ---: | ---: | ---: |
+| **ID Macro-F1** | **0.9757 ± 0.0045** | 0.9707 | 0.9792 | 0.9773 |
+| **ID Exact-Match Accuracy** | **0.9745 ± 0.0021** | 0.9756 | 0.9759 | 0.9721 |
+| **ONNX Static INT8 Macro-F1** | **0.9747 ± 0.0058** | 0.9681 | 0.9789 | 0.9771 |
+| **Unseen OOD AUROC (Multiplicity)** | **0.9755 ± 0.0027** | 0.9785 | 0.9733 | 0.9746 |
+| **Unseen OOD FPR@95TPR** | **15.7% ± 1.8%** | 13.7% | 17.3% | 16.1% |
+
+### 5. Real-World WM-811K Lot-Aware Data Leakage Ablation (`LSWMD.pkl`)
+
+Evaluated on raw unaugmented fab wafer maps from **WM-811K** (`172,950` labeled wafers across `10,762` unique manufacturing lots; working set keeps **100% of all `25,519` real defect wafers** + `35,000` normal wafers):
+
+| Split Strategy | Cross-Split Lot Overlap | Accuracy | All-9 Macro-F1 | Defect-8 Macro-F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Naive Stratified Random Split | **5,873 lots (leaked)** | 93.80% | 0.8688 | 0.8563 |
+| **Lot-Aware GroupSplit** *(zero leakage)* | **0 lots** | **93.61%** | **0.8578** | **0.8438** |
+
+> **Takeaway**: Standard random splits leak **5,873 manufacturing lots** across train and test, inflating real-defect Macro-F1 by **+1.25 points** (`0.8563` vs. `0.8438`). Lot-aware splitting provides the realistic production fab baseline.
+
 ---
 
 ## Repository Structure
@@ -72,9 +93,12 @@ All models are trained **strictly on In-Distribution patterns** (`Normal`, `Sing
 .
 ├── scripts/
 │   ├── run_colab_benchmark.py   # End-to-end MixedWM38 training, ONNX INT8/Mixed quant, OOD & Grad-CAM
+│   ├── run_v2_ablation_colab.py # 3-seed reproducibility + real WM-811K Random vs. Lot-Aware GroupSplit
 │   ├── render_demo.py           # Generates 1280x720 MP4 & GIF directly from measured results.json
 │   └── build_web_demo.py        # Builds standalone interactive HTML inspector (docs/index.html)
-├── results/results.json         # Full measured metrics & 8 real wafer + Grad-CAM samples
+├── results/
+│   ├── results.json             # Full Track A/B metrics & 8 real wafer + Grad-CAM samples
+│   └── v2_ablation.json         # 3-seed Mean ± Std & real WM-811K Lot-Aware ablation results
 ├── docs/index.html              # GitHub Pages interactive wafer, Grad-CAM & benchmark inspector
 ├── demo/                        # Rendered MP4 video and auto-playing GIF
 ├── tests/test_results.py        # Unit tests verifying split integrity, quantization & OOD invariants
@@ -102,7 +126,7 @@ make train
 
 ## Limitations & Data Attribution
 
-- Dataset: [MixedWM38](https://github.com/Junliangwangdhu/WaferMap) (`Wafer_Map_Datasets.npz`, Wang et al., IEEE TSM 2020), where part of the 38,015 maps are GAN-augmented to balance defect classes. Future work extends this benchmark to lot-aware splits on raw unaugmented WM-811K.
+- Datasets: [MixedWM38](https://github.com/Junliangwangdhu/WaferMap) (`Wafer_Map_Datasets.npz`, Wang et al., IEEE TSM 2020) and [WM-811K / LSWMD](https://huggingface.co/datasets/lslattery/wafer-defect-detection) (`172,950` labeled production wafer maps across `10,762` lots).
 - Quantization latency was benchmarked on a 2-thread x86 CPU (`onnxruntime.CPUExecutionProvider`) to simulate edge fab IPC deployment; TensorRT FP16/INT8 GPU benchmarks are left for future work.
 
 ## License

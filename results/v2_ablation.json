@@ -1,0 +1,116 @@
+{
+  "device": "Tesla T4",
+  "mixedwm38_3seed": {
+    "seeds": [
+      42,
+      123,
+      2026
+    ],
+    "per_seed": [
+      {
+        "seed": 42,
+        "id_macro_f1": 0.9707,
+        "id_exact_match": 0.9756,
+        "int8_macro_f1": 0.9681,
+        "ood_auroc": 0.9785,
+        "ood_fpr95": 0.1373
+      },
+      {
+        "seed": 123,
+        "id_macro_f1": 0.9792,
+        "id_exact_match": 0.9759,
+        "int8_macro_f1": 0.9789,
+        "ood_auroc": 0.9733,
+        "ood_fpr95": 0.1729
+      },
+      {
+        "seed": 2026,
+        "id_macro_f1": 0.9773,
+        "id_exact_match": 0.9721,
+        "int8_macro_f1": 0.9771,
+        "ood_auroc": 0.9746,
+        "ood_fpr95": 0.1608
+      }
+    ],
+    "summary": {
+      "id_macro_f1": {
+        "mean": 0.9757,
+        "std": 0.0045
+      },
+      "id_exact_match": {
+        "mean": 0.9745,
+        "std": 0.0021
+      },
+      "int8_macro_f1": {
+        "mean": 0.9747,
+        "std": 0.0058
+      },
+      "ood_auroc": {
+        "mean": 0.9755,
+        "std": 0.0027
+      },
+      "ood_fpr95": {
+        "mean": 0.157,
+        "std": 0.0181
+      }
+    }
+  },
+  "wm811k_lot_aware": {
+    "total_labeled_in_lswmd": 172950,
+    "total_unique_lots": 10762,
+    "working_samples": 60519,
+    "class_counts": {
+      "Center": 4294,
+      "Donut": 555,
+      "Edge-Loc": 5189,
+      "Edge-Ring": 9680,
+      "Loc": 3593,
+      "Near-full": 149,
+      "Random": 866,
+      "Scratch": 1193,
+      "none": 35000
+    },
+    "random_split_lot_overlap": 5873,
+    "lot_aware_split_lot_overlap": 0,
+    "random_split": {
+      "train_samples": 48415,
+      "test_samples": 12104,
+      "accuracy": 0.938,
+      "macro_f1_all9": 0.8688,
+      "macro_f1_defects8": 0.8563,
+      "per_class_f1": {
+        "Center": 0.9317,
+        "Donut": 0.8472,
+        "Edge-Loc": 0.8599,
+        "Edge-Ring": 0.9793,
+        "Loc": 0.7884,
+        "Near-full": 0.9062,
+        "Random": 0.9014,
+        "Scratch": 0.6364,
+        "none": 0.9693
+      },
+      "train_sec": 74.7
+    },
+    "lot_aware_split": {
+      "train_samples": 48431,
+      "test_samples": 12088,
+      "accuracy": 0.9361,
+      "macro_f1_all9": 0.8578,
+      "macro_f1_defects8": 0.8438,
+      "per_class_f1": {
+        "Center": 0.9325,
+        "Donut": 0.8702,
+        "Edge-Loc": 0.8749,
+        "Edge-Ring": 0.9813,
+        "Loc": 0.7807,
+        "Near-full": 0.8438,
+        "Random": 0.9169,
+        "Scratch": 0.5502,
+        "none": 0.9694
+      },
+      "train_sec": 73.6
+    },
+    "defect8_f1_leakage_gap": 0.0125
+  },
+  "total_runtime_sec": 361.2
+}
