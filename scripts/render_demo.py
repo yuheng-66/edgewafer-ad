@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_PATH = ROOT / "results" / "results.json"
 V2_PATH = ROOT / "results" / "v2_ablation.json"
+V3_PATH = ROOT / "results" / "v3_paper_ablation.json"
 LAUNCH_HTML = ROOT / "docs" / "launch.html"
 DEMO_DIR = ROOT / "demo"
 DEMO_DIR.mkdir(exist_ok=True)
@@ -40,6 +41,7 @@ KEYFRAMES = [
     (264, "/tmp/edgewafer_kf_03_8.8s.png"),
     (435, "/tmp/edgewafer_kf_04_14.5s.png"),
     (600, "/tmp/edgewafer_kf_05_20.0s.png"),
+    (714, "/tmp/edgewafer_kf_05b_23.8s.png"),
     (780, "/tmp/edgewafer_kf_06_26.0s.png"),
 ]
 
@@ -47,6 +49,7 @@ KEYFRAMES = [
 def load_payload():
     r = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
     v2 = json.loads(V2_PATH.read_text(encoding="utf-8"))
+    v3 = json.loads(V3_PATH.read_text(encoding="utf-8"))
 
     # Keep only the 4 showcased real samples [2, 5, 6, 7] to keep launch.html compact & fast.
     # Strictly preserve real cam_max; never fabricate Grad-CAM for cam_max == 0 samples.
@@ -73,10 +76,13 @@ def load_payload():
     qa = r["track_a_quantization"]
     tb = r["track_b_ood"]
     msp = tb["methods"]["Naive MSP (1 - max p)"]
-    mult_m = tb["methods"]["Expected Defect Multiplicity"]
-    speedup = round(qa["fp32"]["latency_ms"] / qa["static_int8"]["latency_ms"], 2)
-    size_drop = round((1.0 - qa["static_int8"]["size_mb"] / qa["fp32"]["size_mb"]) * 100.0, 1)
-    fpr_drop_pts = round((msp["fpr95"] - mult_m["fpr95"]) * 100.0)
+    s3 = v3["stage3_mixedwm38_3seed"]["summary"]
+    s4 = v3["stage4_wm811k_lot_aware"]
+    w3 = s4["w3_3seed"]
+    w3_onnx = w3["onnx_benchmark_seed42"]
+    v3_auroc = s3["ood_auroc"]["mean"]
+    v3_fpr95 = s3["ood_fpr95"]["mean"]
+    fpr_drop_pts = round((msp["fpr95"] - v3_fpr95) * 100.0, 1)
 
     return {
         "dataset": {
@@ -85,32 +91,32 @@ def load_payload():
         },
         "track_a": {
             "fp32": {
-                "size_mb": qa["fp32"]["size_mb"],
-                "latency_ms": qa["fp32"]["latency_ms"],
-                "throughput_wps": qa["fp32"]["throughput_wps"],
-                "macro_f1": qa["fp32"]["macro_f1"],
+                "size_mb": w3_onnx["fp32"]["size_mb"],
+                "latency_ms": w3_onnx["fp32"]["latency_ms"],
+                "throughput_wps": w3_onnx["fp32"]["throughput_wps"],
+                "macro_f1": s3["d4_tta_macro_f1"]["mean"],
             },
             "static_int8": {
-                "size_mb": qa["static_int8"]["size_mb"],
-                "latency_ms": qa["static_int8"]["latency_ms"],
-                "throughput_wps": qa["static_int8"]["throughput_wps"],
-                "calibrated_macro_f1": qa["static_int8"]["calibrated_macro_f1"],
+                "size_mb": w3_onnx["static_int8"]["size_mb"],
+                "latency_ms": w3_onnx["static_int8"]["latency_ms"],
+                "throughput_wps": w3_onnx["static_int8"]["throughput_wps"],
+                "calibrated_macro_f1": s3["int8_macro_f1"]["mean"],
             },
-            "speedup": speedup,
-            "size_drop_pct": size_drop,
+            "speedup": w3_onnx["speedup"],
+            "size_drop_pct": w3_onnx["size_reduction_pct"],
         },
         "track_b": {
             "msp_auroc": msp["auroc"],
             "msp_fpr95_pct": round(msp["fpr95"] * 100.0),
-            "mult_auroc": mult_m["auroc"],
-            "mult_fpr95_pct": round(mult_m["fpr95"] * 100.0, 1),
+            "mult_auroc": v3_auroc,
+            "mult_fpr95_pct": round(v3_fpr95 * 100.0, 2),
             "fpr_drop_pts": fpr_drop_pts,
             "threshold": 2.15,
         },
-        "v2": {
-            "three_seed_f1": v2["mixedwm38_3seed"]["summary"]["id_macro_f1"]["mean"],
-            "lot_overlap_aware": v2["wm811k_lot_aware"]["lot_aware_split_lot_overlap"],
-            "lot_overlap_random": v2["wm811k_lot_aware"]["random_split_lot_overlap"],
+        "v3": {
+            "three_seed_f1": s3["d4_tta_macro_f1"]["mean"],
+            "wm811k_defect8_f1": w3["summary"]["macro_f1_defects8"]["mean"],
+            "lot_overlap_aware": s4["lot_overlap_train_test"],
         },
         "samples": samples,
     }
@@ -702,7 +708,7 @@ function drawAtTime(t) {
       ctx.fillStyle = C.emerald;
       ctx.font = `700 14px ${C.mono}`;
       ctx.textAlign = "center";
-      ctx.fillText(`${DATA.track_b.mult_auroc.toFixed(4)} AUROC  ·  −${DATA.track_b.fpr_drop_pts}pt false alarms`, 930, 644);
+      ctx.fillText(`${DATA.track_b.mult_auroc.toFixed(4)} AUROC  ·  ${DATA.track_b.mult_fpr95_pct.toFixed(2)}% FPR95 (−${DATA.track_b.fpr_drop_pts}pt)`, 930, 644);
       ctx.restore();
     }
     ctx.restore();
@@ -710,18 +716,18 @@ function drawAtTime(t) {
   }
 
   // -----------------------------------------------------------------------
-  // SCENE 3 (11.5–17.5s) | CPU Speed Race: 444 wafers/sec. No GPU needed.
+  // SCENE 3 (11.5–17.5s) | CPU Speed Race: 493 wafers/sec. No GPU needed.
   // -----------------------------------------------------------------------
   if (t < 17.5) {
     const localT = t - 11.5;
     drawStageBg(t, C.emerald, W * 0.65, 500, 0.18);
-    drawMainHeadline("444 wafers/sec. No GPU needed.", 76, "left", 68, easeOut(map(localT, 0, 0.4)));
+    drawMainHeadline(`${Math.round(DATA.track_a.static_int8.throughput_wps)} wafers/sec. No GPU needed.`, 76, "left", 68, easeOut(map(localT, 0, 0.4)));
 
-    // Top-right hero summary pill
+    // Top-right hero summary pill (compact for generous breathing room from headline)
     const pillA = easeOut(map(localT, 0.6, 1.1));
     ctx.save();
     ctx.globalAlpha = pillA;
-    drawPill(1212, 42, `${DATA.track_a.speedup}× Faster · −${DATA.track_a.size_drop_pct}% Size · ${DATA.track_a.static_int8.calibrated_macro_f1.toFixed(4)} Macro-F1`, C.emerald, 0.16, "right");
+    drawPill(1212, 42, `${DATA.track_a.speedup}× Faster · −${DATA.track_a.size_drop_pct}% Size · ${DATA.track_a.static_int8.calibrated_macro_f1.toFixed(4)} F1`, C.emerald, 0.16, "right");
     ctx.restore();
 
     const fp32 = DATA.track_a.fp32;
@@ -970,8 +976,8 @@ function drawAtTime(t) {
 
     const metrics = [
       {
-        val: `${DATA.dataset.total_samples.toLocaleString("en-US")}`,
-        sub: `Wafers · 3-Seed ${DATA.v2.three_seed_f1.toFixed(4)} F1`,
+        val: `${DATA.v3.three_seed_f1.toFixed(4)}`,
+        sub: `3-Seed F1 · ${DATA.track_b.mult_fpr95_pct.toFixed(2)}% OOD FPR95`,
         col: C.cyan,
         delay: 0.45,
       },
@@ -982,8 +988,8 @@ function drawAtTime(t) {
         delay: 0.95,
       },
       {
-        val: `${DATA.v2.lot_overlap_aware} Leakage`,
-        sub: "WM-811K Lot-Aware",
+        val: `${DATA.v3.wm811k_defect8_f1.toFixed(4)}`,
+        sub: `WM-811K Defect-8 · ${DATA.v3.lot_overlap_aware} Leakage`,
         col: C.rose,
         delay: 1.45,
       },
