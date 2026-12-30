@@ -60,6 +60,37 @@ class TestEdgeWaferResults(unittest.TestCase):
         self.assertGreater(wm["random_split_lot_overlap"], 1000)
         self.assertGreater(wm["random_split"]["macro_f1_defects8"], wm["lot_aware_split"]["macro_f1_defects8"])
 
+    def test_v3_paper_ablation(self):
+        v3_path = RESULTS_PATH.parent / "v3_paper_ablation.json"
+        v3 = json.loads(v3_path.read_text(encoding="utf-8"))
+
+        # Stage 1: Progressive ablation & bootstrap significance
+        s1 = v3["stage1_mixedwm38_ablation"]
+        self.assertEqual([x["id"] for x in s1["ablation"]], ["M0", "M1", "M2", "M3", "M4"])
+        self.assertGreater(s1["bootstrap_m4_vs_m0"]["ci95_low"], 0.0)
+        self.assertEqual(s1["bootstrap_m4_vs_m0"]["B"], 1000)
+
+        # Stage 2: 4-backbone Pareto & INT8 compression ratio
+        s2 = v3["stage2_backbone_pareto"]
+        self.assertEqual(len(s2["pareto"]), 4)
+        for item in s2["pareto"]:
+            self.assertGreaterEqual(item["onnx"]["size_reduction_pct"], 70.0)
+
+        # Stage 3: 3-seed MixedWM38 paper-grade verification
+        s3 = v3["stage3_mixedwm38_3seed"]["summary"]
+        self.assertGreaterEqual(s3["d4_tta_macro_f1"]["mean"], 0.985)
+        self.assertGreaterEqual(s3["ood_auroc"]["mean"], 0.99)
+        self.assertLessEqual(s3["ood_fpr95"]["mean"], 0.01)
+
+        # Stage 4: WM-811K 3-way zero-leakage & bootstrap CI
+        s4 = v3["stage4_wm811k_lot_aware"]
+        self.assertEqual(s4["lot_overlap_train_val"], 0)
+        self.assertEqual(s4["lot_overlap_train_test"], 0)
+        self.assertEqual(s4["lot_overlap_val_test"], 0)
+        self.assertGreater(s4["w3_3seed"]["bootstrap_w3_vs_w0_seed42"]["ci95_low"], 0.0)
+        self.assertGreaterEqual(s4["w3_3seed"]["summary"]["macro_f1_defects8"]["mean"], 0.90)
+        self.assertGreaterEqual(s4["w3_3seed"]["onnx_benchmark_seed42"]["size_reduction_pct"], 70.0)
+
 
 if __name__ == "__main__":
     unittest.main()

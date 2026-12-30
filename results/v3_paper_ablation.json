@@ -1,0 +1,830 @@
+{
+  "device": "Tesla T4",
+  "stage1_mixedwm38_ablation": {
+    "seed": 42,
+    "ablation": [
+      {
+        "id_macro_f1": 0.9713,
+        "id_exact_match": 0.9784,
+        "near_full_f1": 0.8205,
+        "per_class_f1": {
+          "Center": 0.9993,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9802,
+          "Edge-Ring": 0.9911,
+          "Loc": 0.9948,
+          "Near-full": 0.8205,
+          "Random": 0.9883,
+          "Scratch": 0.9961
+        },
+        "ood_auroc": 0.9799,
+        "ood_fpr95": 0.1335,
+        "temperature": 1.0,
+        "thresholds": [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "top_confusion_pairs": [
+          {
+            "pair": "Loc+Random -> Loc",
+            "count": 7
+          },
+          {
+            "pair": "Scratch -> Near-full+Scratch",
+            "count": 7
+          },
+          {
+            "pair": "Edge-Loc -> Edge-Ring",
+            "count": 4
+          },
+          {
+            "pair": "Edge-Ring+Random -> Edge-Ring",
+            "count": 4
+          },
+          {
+            "pair": "Loc -> Loc+Random",
+            "count": 3
+          }
+        ],
+        "id": "M0",
+        "desc": "v2 Baseline (3-ch ResNet-18, 12ep, BCE)",
+        "arch": "resnet18",
+        "val_macro_f1": 0.9871,
+        "train_sec": 40.1
+      },
+      {
+        "id_macro_f1": 0.9706,
+        "id_exact_match": 0.9756,
+        "near_full_f1": 0.8205,
+        "per_class_f1": {
+          "Center": 0.9986,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9861,
+          "Edge-Ring": 0.9924,
+          "Loc": 0.9948,
+          "Near-full": 0.8205,
+          "Random": 0.9802,
+          "Scratch": 0.9923
+        },
+        "ood_auroc": 0.9782,
+        "ood_fpr95": 0.1576,
+        "temperature": 1.0,
+        "thresholds": [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "top_confusion_pairs": [
+          {
+            "pair": "Loc -> Loc+Random",
+            "count": 12
+          },
+          {
+            "pair": "Scratch -> Near-full+Scratch",
+            "count": 7
+          },
+          {
+            "pair": "Donut -> Donut+Random",
+            "count": 7
+          },
+          {
+            "pair": "Loc+Random -> Loc",
+            "count": 6
+          },
+          {
+            "pair": "Edge-Loc -> Edge-Loc+Random",
+            "count": 4
+          }
+        ],
+        "id": "M1",
+        "desc": "+ 5-ch Radial CoordConv (r, r^2)",
+        "arch": "resnet18",
+        "val_macro_f1": 0.9897,
+        "train_sec": 44.3
+      },
+      {
+        "id_macro_f1": 0.9892,
+        "id_exact_match": 0.9879,
+        "near_full_f1": 0.9412,
+        "per_class_f1": {
+          "Center": 0.9979,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9894,
+          "Edge-Ring": 0.9943,
+          "Loc": 0.9971,
+          "Near-full": 0.9412,
+          "Random": 0.9939,
+          "Scratch": 1.0
+        },
+        "ood_auroc": 0.9854,
+        "ood_fpr95": 0.1091,
+        "temperature": 1.0,
+        "thresholds": [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "top_confusion_pairs": [
+          {
+            "pair": "Loc+Random -> Loc",
+            "count": 4
+          },
+          {
+            "pair": "Loc -> Loc+Random",
+            "count": 3
+          },
+          {
+            "pair": "Edge-Loc -> Edge-Ring",
+            "count": 3
+          },
+          {
+            "pair": "Scratch -> Near-full+Scratch",
+            "count": 2
+          },
+          {
+            "pair": "Edge-Ring+Loc -> Edge-Ring",
+            "count": 2
+          }
+        ],
+        "id": "M2",
+        "desc": "+ Paper Recipe (28ep, Cosine+Warmup, EMA, ASL)",
+        "arch": "resnet18",
+        "val_macro_f1": 0.9922,
+        "train_sec": 113.2
+      },
+      {
+        "id_macro_f1": 0.9889,
+        "id_exact_match": 0.987,
+        "near_full_f1": 0.9412,
+        "per_class_f1": {
+          "Center": 0.9986,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9887,
+          "Edge-Ring": 0.9918,
+          "Loc": 0.9971,
+          "Near-full": 0.9412,
+          "Random": 0.9939,
+          "Scratch": 1.0
+        },
+        "ood_auroc": 0.9903,
+        "ood_fpr95": 0.0108,
+        "temperature": 1.0,
+        "thresholds": [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "top_confusion_pairs": [
+          {
+            "pair": "Loc+Random -> Loc",
+            "count": 4
+          },
+          {
+            "pair": "Loc -> Loc+Random",
+            "count": 3
+          },
+          {
+            "pair": "Edge-Loc -> Edge-Ring",
+            "count": 3
+          },
+          {
+            "pair": "Donut+Edge-Loc -> Donut",
+            "count": 2
+          },
+          {
+            "pair": "Center+Edge-Loc -> Center+Edge-Loc+Edge-Ring",
+            "count": 2
+          }
+        ],
+        "id": "M3",
+        "desc": "+ Wafer-Adapted Stem (3x3 s=2, No MaxPool)",
+        "arch": "resnet18_wafer",
+        "val_macro_f1": 0.9928,
+        "train_sec": 180.5
+      },
+      {
+        "id_macro_f1": 0.9858,
+        "id_exact_match": 0.9873,
+        "near_full_f1": 0.9143,
+        "per_class_f1": {
+          "Center": 0.9986,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9894,
+          "Edge-Ring": 0.9924,
+          "Loc": 0.9959,
+          "Near-full": 0.9143,
+          "Random": 0.9961,
+          "Scratch": 1.0
+        },
+        "ood_auroc": 0.9913,
+        "ood_fpr95": 0.0057,
+        "temperature": 0.44,
+        "thresholds": [
+          0.25,
+          0.25,
+          0.375,
+          0.4,
+          0.525,
+          0.25,
+          0.45,
+          0.375
+        ],
+        "top_confusion_pairs": [
+          {
+            "pair": "Loc+Random -> Loc",
+            "count": 3
+          },
+          {
+            "pair": "Scratch -> Near-full+Scratch",
+            "count": 3
+          },
+          {
+            "pair": "Edge-Ring+Loc -> Edge-Ring",
+            "count": 3
+          },
+          {
+            "pair": "Donut+Edge-Loc -> Donut",
+            "count": 2
+          },
+          {
+            "pair": "Loc -> Loc+Random",
+            "count": 2
+          }
+        ],
+        "id": "M4",
+        "desc": "+ D4 8x TTA + Val Thresholds + Calibrated OOD",
+        "arch": "resnet18_wafer",
+        "val_macro_f1": 0.9928,
+        "train_sec": 0.0
+      }
+    ],
+    "bootstrap_m4_vs_m0": {
+      "B": 1000,
+      "mean_delta": 0.0147,
+      "ci95_low": 0.0051,
+      "ci95_high": 0.0288,
+      "p_value_one_sided": 0.0
+    }
+  },
+  "stage2_backbone_pareto": {
+    "seed": 42,
+    "best_backbone": "resnet18_wafer",
+    "pareto": [
+      {
+        "backbone": "resnet18",
+        "params_m": 11.19,
+        "train_sec": 0.0,
+        "pytorch_single_f1": 0.9789,
+        "pytorch_d4_tta_f1": 0.982,
+        "pytorch_exact_match": 0.9879,
+        "ood_auroc": 0.9892,
+        "ood_fpr95": 0.0517,
+        "onnx": {
+          "fp32": {
+            "size_mb": 42.67,
+            "latency_ms": 4.97,
+            "throughput_wps": 201.2,
+            "single_pass_macro_f1": 0.9732,
+            "single_pass_exact": 0.9737,
+            "d4_tta_macro_f1": 0.9718,
+            "d4_tta_exact": 0.9803
+          },
+          "static_int8": {
+            "size_mb": 10.72,
+            "latency_ms": 2.211,
+            "throughput_wps": 452.3,
+            "single_pass_macro_f1": 0.9727,
+            "single_pass_exact": 0.9702,
+            "d4_tta_macro_f1": 0.9717,
+            "d4_tta_exact": 0.9797
+          },
+          "speedup": 2.25,
+          "size_reduction_pct": 74.9
+        }
+      },
+      {
+        "backbone": "resnet18_wafer",
+        "params_m": 11.17,
+        "train_sec": 0.0,
+        "pytorch_single_f1": 0.9821,
+        "pytorch_d4_tta_f1": 0.9858,
+        "pytorch_exact_match": 0.9873,
+        "ood_auroc": 0.9913,
+        "ood_fpr95": 0.0057,
+        "onnx": {
+          "fp32": {
+            "size_mb": 42.62,
+            "latency_ms": 11.372,
+            "throughput_wps": 87.9,
+            "single_pass_macro_f1": 0.9787,
+            "single_pass_exact": 0.9832,
+            "d4_tta_macro_f1": 0.9766,
+            "d4_tta_exact": 0.9857
+          },
+          "static_int8": {
+            "size_mb": 10.71,
+            "latency_ms": 5.818,
+            "throughput_wps": 171.9,
+            "single_pass_macro_f1": 0.9788,
+            "single_pass_exact": 0.9838,
+            "d4_tta_macro_f1": 0.9766,
+            "d4_tta_exact": 0.9854
+          },
+          "speedup": 1.95,
+          "size_reduction_pct": 74.9
+        }
+      },
+      {
+        "backbone": "resnet34",
+        "params_m": 21.3,
+        "train_sec": 171.1,
+        "pytorch_single_f1": 0.9785,
+        "pytorch_d4_tta_f1": 0.9832,
+        "pytorch_exact_match": 0.9889,
+        "ood_auroc": 0.9893,
+        "ood_fpr95": 0.0292,
+        "onnx": {
+          "fp32": {
+            "size_mb": 81.22,
+            "latency_ms": 16.012,
+            "throughput_wps": 62.5,
+            "single_pass_macro_f1": 0.9727,
+            "single_pass_exact": 0.974,
+            "d4_tta_macro_f1": 0.9748,
+            "d4_tta_exact": 0.9781
+          },
+          "static_int8": {
+            "size_mb": 20.4,
+            "latency_ms": 4.359,
+            "throughput_wps": 229.4,
+            "single_pass_macro_f1": 0.9697,
+            "single_pass_exact": 0.9724,
+            "d4_tta_macro_f1": 0.9747,
+            "d4_tta_exact": 0.9778
+          },
+          "speedup": 3.67,
+          "size_reduction_pct": 74.9
+        }
+      },
+      {
+        "backbone": "convnext_atto",
+        "params_m": 3.38,
+        "train_sec": 133.1,
+        "pytorch_single_f1": 0.9697,
+        "pytorch_d4_tta_f1": 0.9788,
+        "pytorch_exact_match": 0.9699,
+        "ood_auroc": 0.8941,
+        "ood_fpr95": 0.6023,
+        "onnx": {
+          "fp32": {
+            "size_mb": 12.94,
+            "latency_ms": 1.509,
+            "throughput_wps": 662.7,
+            "single_pass_macro_f1": 0.9632,
+            "single_pass_exact": 0.9613,
+            "d4_tta_macro_f1": 0.9758,
+            "d4_tta_exact": 0.9686
+          },
+          "static_int8": {
+            "size_mb": 3.53,
+            "latency_ms": 1.829,
+            "throughput_wps": 546.7,
+            "single_pass_macro_f1": 0.9605,
+            "single_pass_exact": 0.9607,
+            "d4_tta_macro_f1": 0.9759,
+            "d4_tta_exact": 0.9692
+          },
+          "speedup": 0.83,
+          "size_reduction_pct": 72.7
+        }
+      }
+    ]
+  },
+  "stage3_mixedwm38_3seed": {
+    "backbone": "resnet18_wafer",
+    "seeds": [
+      42,
+      123,
+      2026
+    ],
+    "per_seed": [
+      {
+        "seed": 42,
+        "single_pass_macro_f1": 0.9821,
+        "d4_tta_macro_f1": 0.9858,
+        "d4_tta_exact_match": 0.9873,
+        "near_full_f1": 0.9143,
+        "per_class_f1": {
+          "Center": 0.9986,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9894,
+          "Edge-Ring": 0.9924,
+          "Loc": 0.9959,
+          "Near-full": 0.9143,
+          "Random": 0.9961,
+          "Scratch": 1.0
+        },
+        "top_confusion_pairs": [
+          {
+            "pair": "Loc+Random -> Loc",
+            "count": 3
+          },
+          {
+            "pair": "Scratch -> Near-full+Scratch",
+            "count": 3
+          },
+          {
+            "pair": "Edge-Ring+Loc -> Edge-Ring",
+            "count": 3
+          },
+          {
+            "pair": "Donut+Edge-Loc -> Donut",
+            "count": 2
+          },
+          {
+            "pair": "Loc -> Loc+Random",
+            "count": 2
+          }
+        ],
+        "ood_auroc": 0.9913,
+        "ood_fpr95": 0.0057,
+        "int8_macro_f1": 0.9788,
+        "int8_size_mb": 10.71,
+        "int8_throughput_wps": 77.0,
+        "int8_speedup": 0.86,
+        "train_sec": 0.0
+      },
+      {
+        "seed": 123,
+        "single_pass_macro_f1": 0.9892,
+        "d4_tta_macro_f1": 0.9904,
+        "d4_tta_exact_match": 0.9873,
+        "near_full_f1": 0.9667,
+        "per_class_f1": {
+          "Center": 0.9993,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9897,
+          "Edge-Ring": 0.992,
+          "Loc": 0.9972,
+          "Near-full": 0.9667,
+          "Random": 0.9956,
+          "Scratch": 0.9827
+        },
+        "top_confusion_pairs": [
+          {
+            "pair": "Near-full -> Near-full+Scratch",
+            "count": 5
+          },
+          {
+            "pair": "Loc+Random -> Loc",
+            "count": 4
+          },
+          {
+            "pair": "Edge-Loc -> Edge-Loc+Edge-Ring",
+            "count": 3
+          },
+          {
+            "pair": "Donut+Edge-Loc -> Donut+Edge-Ring",
+            "count": 2
+          },
+          {
+            "pair": "Edge-Loc+Random -> Random",
+            "count": 2
+          }
+        ],
+        "ood_auroc": 0.9919,
+        "ood_fpr95": 0.0057,
+        "int8_macro_f1": 0.9866,
+        "int8_size_mb": 10.71,
+        "int8_throughput_wps": 188.2,
+        "int8_speedup": 2.12,
+        "train_sec": 180.4
+      },
+      {
+        "seed": 2026,
+        "single_pass_macro_f1": 0.9933,
+        "d4_tta_macro_f1": 0.9913,
+        "d4_tta_exact_match": 0.9864,
+        "near_full_f1": 0.96,
+        "per_class_f1": {
+          "Center": 1.0,
+          "Donut": 1.0,
+          "Edge-Loc": 0.9899,
+          "Edge-Ring": 0.9915,
+          "Loc": 0.9943,
+          "Near-full": 0.96,
+          "Random": 0.9947,
+          "Scratch": 1.0
+        },
+        "top_confusion_pairs": [
+          {
+            "pair": "Center+Edge-Loc -> Center+Edge-Loc+Edge-Ring",
+            "count": 5
+          },
+          {
+            "pair": "Center+Edge-Loc -> Center+Edge-Ring",
+            "count": 4
+          },
+          {
+            "pair": "Edge-Ring+Random -> Edge-Ring",
+            "count": 4
+          },
+          {
+            "pair": "Random -> Loc+Random",
+            "count": 3
+          },
+          {
+            "pair": "Loc+Random -> Random",
+            "count": 2
+          }
+        ],
+        "ood_auroc": 0.9922,
+        "ood_fpr95": 0.006,
+        "int8_macro_f1": 0.9874,
+        "int8_size_mb": 10.71,
+        "int8_throughput_wps": 91.4,
+        "int8_speedup": 1.05,
+        "train_sec": 180.7
+      }
+    ],
+    "summary": {
+      "single_pass_macro_f1": {
+        "mean": 0.9882,
+        "std": 0.0057
+      },
+      "d4_tta_macro_f1": {
+        "mean": 0.9892,
+        "std": 0.003
+      },
+      "d4_tta_exact_match": {
+        "mean": 0.987,
+        "std": 0.0005
+      },
+      "near_full_f1": {
+        "mean": 0.947,
+        "std": 0.0285
+      },
+      "int8_macro_f1": {
+        "mean": 0.9843,
+        "std": 0.0048
+      },
+      "ood_auroc": {
+        "mean": 0.9918,
+        "std": 0.0005
+      },
+      "ood_fpr95": {
+        "mean": 0.0058,
+        "std": 0.0002
+      }
+    },
+    "per_class_f1_mean": {
+      "Center": 0.9993,
+      "Donut": 1.0,
+      "Edge-Loc": 0.9897,
+      "Edge-Ring": 0.992,
+      "Loc": 0.9958,
+      "Near-full": 0.947,
+      "Random": 0.9955,
+      "Scratch": 0.9942
+    },
+    "bootstrap_vs_m0_seed42": {
+      "B": 1000,
+      "mean_delta": 0.0147,
+      "ci95_low": 0.0051,
+      "ci95_high": 0.0288,
+      "p_value_one_sided": 0.0
+    }
+  },
+  "stage4_device": "NVIDIA L4",
+  "stage4_wm811k_lot_aware": {
+    "split_protocol": "3-Way Lot-Aware GroupSplit (70% train / 10% val / 20% test, asserted 0 lot overlap)",
+    "lot_overlap_train_val": 0,
+    "lot_overlap_train_test": 0,
+    "lot_overlap_val_test": 0,
+    "working_samples": 60519,
+    "ablation_seed42": [
+      {
+        "accuracy": 0.9346,
+        "macro_f1_all9": 0.866,
+        "macro_f1_defects8": 0.8535,
+        "per_class_f1": {
+          "Center": 0.9292,
+          "Donut": 0.8769,
+          "Edge-Loc": 0.8599,
+          "Edge-Ring": 0.9815,
+          "Loc": 0.7868,
+          "Near-full": 0.9,
+          "Random": 0.906,
+          "Scratch": 0.588,
+          "none": 0.9661
+        },
+        "val_defect8_f1": 0.8449,
+        "train_sec": 29.6,
+        "id": "W0",
+        "desc": "v2 Baseline (52x52 nearest, 3-ch, ResNet-18, 8ep)"
+      },
+      {
+        "accuracy": 0.936,
+        "macro_f1_all9": 0.864,
+        "macro_f1_defects8": 0.8508,
+        "per_class_f1": {
+          "Center": 0.9451,
+          "Donut": 0.8571,
+          "Edge-Loc": 0.8733,
+          "Edge-Ring": 0.9828,
+          "Loc": 0.7768,
+          "Near-full": 0.931,
+          "Random": 0.9143,
+          "Scratch": 0.5263,
+          "none": 0.9696
+        },
+        "val_defect8_f1": 0.8533,
+        "train_sec": 32.1,
+        "id": "W1",
+        "desc": "+ Fail-Preserving 64x64 Resize (MaxPool+Area)"
+      },
+      {
+        "accuracy": 0.9553,
+        "macro_f1_all9": 0.905,
+        "macro_f1_defects8": 0.8958,
+        "per_class_f1": {
+          "Center": 0.9558,
+          "Donut": 0.8421,
+          "Edge-Loc": 0.8928,
+          "Edge-Ring": 0.9836,
+          "Loc": 0.8299,
+          "Near-full": 0.9474,
+          "Random": 0.9213,
+          "Scratch": 0.7935,
+          "none": 0.9785
+        },
+        "val_defect8_f1": 0.9044,
+        "train_sec": 137.7,
+        "id": "W2",
+        "desc": "+ 5-ch Radial + 28ep Cosine/EMA + CB-Focal"
+      },
+      {
+        "accuracy": 0.9562,
+        "macro_f1_all9": 0.9104,
+        "macro_f1_defects8": 0.9018,
+        "per_class_f1": {
+          "Center": 0.9537,
+          "Donut": 0.8571,
+          "Edge-Loc": 0.8959,
+          "Edge-Ring": 0.9857,
+          "Loc": 0.822,
+          "Near-full": 0.9643,
+          "Random": 0.9222,
+          "Scratch": 0.8138,
+          "none": 0.979
+        },
+        "val_defect8_f1": 0.8932,
+        "train_sec": 273.8,
+        "seed": 42,
+        "id": "W3",
+        "desc": "+ resnet18_wafer + D4 8x TTA"
+      }
+    ],
+    "w3_3seed": {
+      "backbone": "resnet18_wafer",
+      "seeds": [
+        42,
+        123,
+        2026
+      ],
+      "per_seed": [
+        {
+          "accuracy": 0.9562,
+          "macro_f1_all9": 0.9104,
+          "macro_f1_defects8": 0.9018,
+          "per_class_f1": {
+            "Center": 0.9537,
+            "Donut": 0.8571,
+            "Edge-Loc": 0.8959,
+            "Edge-Ring": 0.9857,
+            "Loc": 0.822,
+            "Near-full": 0.9643,
+            "Random": 0.9222,
+            "Scratch": 0.8138,
+            "none": 0.979
+          },
+          "val_defect8_f1": 0.8932,
+          "train_sec": 273.8,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9614,
+          "macro_f1_all9": 0.9178,
+          "macro_f1_defects8": 0.91,
+          "per_class_f1": {
+            "Center": 0.9546,
+            "Donut": 0.9048,
+            "Edge-Loc": 0.8992,
+            "Edge-Ring": 0.9873,
+            "Loc": 0.8517,
+            "Near-full": 0.9535,
+            "Random": 0.9476,
+            "Scratch": 0.7814,
+            "none": 0.9805
+          },
+          "val_defect8_f1": 0.8924,
+          "train_sec": 271.7,
+          "seed": 123
+        },
+        {
+          "accuracy": 0.9583,
+          "macro_f1_all9": 0.9191,
+          "macro_f1_defects8": 0.9119,
+          "per_class_f1": {
+            "Center": 0.955,
+            "Donut": 0.875,
+            "Edge-Loc": 0.9046,
+            "Edge-Ring": 0.9849,
+            "Loc": 0.8348,
+            "Near-full": 0.9767,
+            "Random": 0.9539,
+            "Scratch": 0.8102,
+            "none": 0.977
+          },
+          "val_defect8_f1": 0.91,
+          "train_sec": 273.4,
+          "seed": 2026
+        }
+      ],
+      "summary": {
+        "accuracy": {
+          "mean": 0.9586,
+          "std": 0.0026
+        },
+        "macro_f1_all9": {
+          "mean": 0.9158,
+          "std": 0.0047
+        },
+        "macro_f1_defects8": {
+          "mean": 0.9079,
+          "std": 0.0054
+        }
+      },
+      "per_class_f1_mean": {
+        "Center": 0.9544,
+        "Donut": 0.879,
+        "Edge-Loc": 0.8999,
+        "Edge-Ring": 0.986,
+        "Loc": 0.8362,
+        "Near-full": 0.9648,
+        "Random": 0.9412,
+        "Scratch": 0.8018,
+        "none": 0.9788
+      },
+      "bootstrap_w3_vs_w0_seed42": {
+        "B": 1000,
+        "mean_delta": 0.048,
+        "ci95_low": 0.0336,
+        "ci95_high": 0.0633,
+        "p_value_one_sided": 0.0
+      },
+      "onnx_benchmark_seed42": {
+        "fp32": {
+          "size_mb": 42.62,
+          "latency_ms": 6.267,
+          "throughput_wps": 159.6,
+          "accuracy": 0.9538,
+          "macro_f1_all9": 0.9019,
+          "macro_f1_defects8": 0.8925
+        },
+        "static_int8": {
+          "size_mb": 10.71,
+          "latency_ms": 2.029,
+          "throughput_wps": 492.8,
+          "accuracy": 0.954,
+          "macro_f1_all9": 0.904,
+          "macro_f1_defects8": 0.8948
+        },
+        "speedup": 3.09,
+        "size_reduction_pct": 74.9
+      }
+    }
+  },
+  "total_runtime_sec": 1307.4
+}
