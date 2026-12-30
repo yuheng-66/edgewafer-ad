@@ -15,7 +15,9 @@
 <p align="center">
   <strong><a href="https://yuheng-66.github.io/edgewafer-ad/">🌐 Live Interactive Wafer &amp; Grad-CAM Inspector</a></strong>
   &nbsp;·&nbsp;
-  <strong><a href="demo/edgewafer-demo.mp4">▶ Watch 12s Demo Video (1280×720 MP4)</a></strong>
+  <strong><a href="demo/edgewafer-demo.mp4">▶ Watch 27s Launch Film (1280×720 MP4)</a></strong>
+  &nbsp;·&nbsp;
+  <strong><a href="https://yuheng-66.github.io/edgewafer-ad/launch.html">🎬 Interactive 60fps Launch Player</a></strong>
   &nbsp;·&nbsp;
   <strong><a href="results/results.json">📊 Raw Measured Benchmark JSON</a></strong>
 </p>
