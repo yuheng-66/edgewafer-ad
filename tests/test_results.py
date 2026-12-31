@@ -91,6 +91,50 @@ class TestEdgeWaferResults(unittest.TestCase):
         self.assertGreaterEqual(s4["w3_3seed"]["summary"]["macro_f1_defects8"]["mean"], 0.90)
         self.assertGreaterEqual(s4["w3_3seed"]["onnx_benchmark_seed42"]["size_reduction_pct"], 70.0)
 
+    def test_v3_ood_baselines(self):
+        ood_path = RESULTS_PATH.parent / "v3_ood_baselines.json"
+        ood = json.loads(ood_path.read_text(encoding="utf-8"))
+
+        ds = ood["dataset"]
+        self.assertEqual(ds["total_samples"], 38015)
+        self.assertEqual(ds["id_train"], 15761)
+        self.assertEqual(ds["id_val"], 2101)
+        self.assertEqual(ds["id_test"], 3153)
+        self.assertEqual(ds["ood_unseen_3_4_mix"], 17000)
+        self.assertTrue(ds["zero_leakage_asserted"])
+        self.assertAlmostEqual(ds["ood_prevalence"], 17000 / 20153, places=3)
+
+        proto = ood["protocol"]
+        self.assertEqual(proto["arch"], "resnet18_wafer")
+        self.assertEqual(proto["seeds"], [42, 123, 2026])
+        self.assertEqual(proto["mahalanobis_params"]["fit_split"], "id_train_only")
+        self.assertEqual(proto["edm_params"]["temperature_fit_split"], "id_val_only")
+
+        expected_methods = {
+            "msp_std", "msp_pos",
+            "maxlogit_std", "maxlogit_pos",
+            "joint_energy_std", "joint_energy_pos",
+            "lse_energy_std", "lse_energy_pos",
+            "odin_std", "odin_pos",
+            "mahalanobis", "edm",
+        }
+        for mode in ["d4_tta", "single_pass"]:
+            self.assertEqual(len(ood[mode]["per_seed"]), 3)
+            self.assertTrue(expected_methods.issubset(set(ood[mode]["summary"].keys())))
+            for m in expected_methods:
+                for metric in ["auroc", "aupr", "fpr95"]:
+                    self.assertIn("mean", ood[mode]["summary"][m][metric])
+                    self.assertIn("std", ood[mode]["summary"][m][metric])
+            self.assertGreaterEqual(ood[mode]["summary"]["edm"]["auroc"]["mean"], 0.985)
+            self.assertIn("joint_energy_pos", ood[mode]["bootstrap_seed42_vs_edm"])
+            self.assertIn("mahalanobis", ood[mode]["bootstrap_seed42_vs_edm"])
+            self.assertEqual(ood[mode]["bootstrap_seed42_vs_edm"]["joint_energy_pos"]["B"], 1000)
+
+        curves = ood["d4_tta"]["seed42_curves"]
+        self.assertTrue(expected_methods.issubset(set(curves.keys())))
+        self.assertGreaterEqual(len(curves["edm"]["roc"]["fpr"]), 20)
+        self.assertEqual(len(curves["edm"]["hist"]["id_density"]), 60)
+
 
 if __name__ == "__main__":
     unittest.main()

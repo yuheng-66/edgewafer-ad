@@ -1,0 +1,286 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\begin{document}
+
+\title{EdgeWafer-AD: Compound Wafer Defect Inspection, Unseen-Combination OOD Detection, and Leakage-Free Edge Deployment}
+
+\author{\IEEEauthorblockN{Yu-Heng Huang}
+\IEEEauthorblockA{Department of Industrial Engineering and Management\\
+National Yang Ming Chiao Tung University, Taiwan\\
+Code \& Artifacts: \url{https://github.com/yuheng-66/edgewafer-ad}}}
+
+\maketitle
+
+\begin{abstract}
+Automated semiconductor wafer map inspection faces four coupled engineering challenges: recognizing overlapping compound defects without losing thin spatial patterns, flagging unseen higher-order defect combinations without excessive false alarms, deploying compact models on GPU-free edge CPUs, and enforcing leakage-free lot-level evaluation protocols. We present \textit{EdgeWafer-AD}, an empirical and edge-deployment systems study evaluated on two public wafer benchmarks: MixedWM38 ($38{,}015$ wafers, $8$ defect classes) and real-fab WM-811K ($172{,}950$ labeled wafers across $10{,}762$ unique lots; $60{,}519$-wafer working set). Combining 5-channel Radial CoordConv, a MaxPool-free Wafer-Adapted ResNet-18 stem (\texttt{resnet18\_wafer}), Model EMA, Asymmetric Loss, and $D_4$ dihedral test-time augmentation, EdgeWafer-AD improves 3-seed MixedWM38 ID Macro-F1 from $0.9757$ to $\mathbf{0.9892 \pm 0.0030}$ ($+1.35$\,pt; Seed-42 $M_4$ vs.\ $M_0$ paired bootstrap $\Delta = +0.0147$, $p = 0.0$). For unseen 3- and 4-mix OOD detection ($17{,}000$ held-out wafers), we show that compositional multi-label shifts severely invert sum-based JointEnergy ($0.2011$ AUROC) and leave max-based detectors (MSP, MaxLogit, ODIN, LSE-Energy) at $67.7\%$--$68.3\%$ FPR@95TPR, whereas validation-calibrated Expected Defect Multiplicity (EDM) achieves $\mathbf{0.9918 \pm 0.0005}$ AUROC and $\mathbf{0.58\% \pm 0.02\%}$ FPR@95TPR across 3 seeds---outperforming all five literature baselines including sign-aligned JointEnergy ($52.36\%$ FPR95) and 512-D Mahalanobis ($4.09\%$ FPR95, $7\times$ higher false alarms). Static QDQ INT8 quantization compresses models by $74.9\%$ ($10.71$\,MB) at $172$--$493$\,wafers/s on 2-thread CPUs. Finally, under strict 3-way Lot-Aware GroupSplit ($0$ overlapping lots vs.\ $5{,}873$ leaked lots in naive random splits), fail-preserving $64{\times}64$ resizing and Class-Balanced Focal Loss lift WM-811K Defect-8 Macro-F1 from $0.8535$ ($W_0$) to $\mathbf{0.9079 \pm 0.0054}$ (Seed-42 $W_3$ vs.\ $W_0$ paired bootstrap $\Delta = +0.0480$, $p = 0.0$) and \textit{Scratch} F1 from $0.5880$ to $\mathbf{0.8018}$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Wafer map defect classification, out-of-distribution detection, multi-label learning, INT8 quantization, lot-aware evaluation, semiconductor manufacturing.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Wafer bin maps (WBMs) encode spatial die-level pass/fail outcomes after electrical wafer sort and serve as primary diagnostic signals for semiconductor yield engineers~\cite{wu2015wafer}. While deep convolutional neural networks (CNNs) achieve high accuracy on single-defect wafer datasets, practical deployment in fabrication lines (fabs) exposes four recurring failure modes that are frequently overlooked in academic benchmarks:
+
+\begin{enumerate}
+  \item \textbf{Spatial Downsampling Loss on Thin Defects:} Standard ImageNet stems ($7{\times}7$ stride-2 convolution followed by $3{\times}3$ stride-2 max-pooling) compress $52{\times}52$ wafer maps to $2{\times}2$ feature grids at the final stage, erasing 1--2\,pixel \textit{Scratch} and localized \textit{Loc} signatures. Similarly, nearest-neighbor resizing of variable-resolution WM-811K maps drops sparse failing dies.
+  \item \textbf{Polarity Inversion in Compositional OOD Detection:} When multiple process excursions overlap simultaneously (e.g., unseen 3-mix or 4-mix defect combinations), multi-label networks produce \textit{higher} maximum logits and \textit{higher} total logit energy than on simpler 0--2-mix in-distribution (ID) wafers. Standard OOD scores designed for mutually exclusive classes~\cite{hendrycks2017baseline,liang2018enhancing,liu2020energy,wang2021can,hendrycks2022scaling} therefore suffer severe polarity inversion or poor tail separation at $95\%$ true positive rate (TPR).
+  \item \textbf{GPU-Free Edge Constraints:} Automated optical/electrical test stations commonly run on industrial CPUs with strict memory and latency budgets, requiring post-training static INT8 quantization~\cite{jacob2018quantization} without degrading minority-class recall.
+  \item \textbf{Lot-Level Data Leakage in Real Fab Benchmarks:} Wafers processed within the same lot share tool histories and spatial signatures. Naive stratified random splits on WM-811K leak $5{,}873$ lots across train and test sets, artificially inflating reported Macro-F1 and masking generalization failures on unseen lots.
+\end{enumerate}
+
+We position \textit{EdgeWafer-AD} as a rigorous \textbf{empirical and edge-deployment systems study} on public wafer benchmarks (MixedWM38~\cite{wang2020deformable} and WM-811K~\cite{wu2015wafer}), rather than claiming new theoretical foundations or closed-loop fab validation. Our key contributions are:
+\begin{itemize}
+  \item \textbf{Wafer-Tailored Architecture \& Recipe:} We pair 5-channel Radial CoordConv ($r, r^2$ masked to the wafer disk) with a MaxPool-free ResNet-18 stem (\texttt{resnet18\_wafer}), Asymmetric Loss~\cite{ridnik2021asymmetric}, Model EMA, and $D_4$ dihedral TTA, lifting 3-seed MixedWM38 Macro-F1 to $0.9892 \pm 0.0030$ and \textit{Near-full} F1 from $0.8205$ to $0.9470$.
+  \item \textbf{Systematic 6-Method OOD Benchmark \& EDM:} We evaluate MSP, MaxLogit, JointEnergy (plus LSE-Energy), ODIN, Mahalanobis, and validation-calibrated Expected Defect Multiplicity (EDM) across 3 seeds under both standard and sign-aligned polarities and dual inference modes ($D_4$ TTA vs.\ single-pass), with stratified paired bootstrap 95\% confidence intervals.
+  \item \textbf{4-Backbone CPU INT8 Pareto Frontier:} We benchmark FP32 vs.\ Static QDQ INT8 across \texttt{resnet18}, \texttt{resnet18\_wafer}, \texttt{resnet34}, and \texttt{convnext\_atto}, quantifying explicit throughput--accuracy--OOD tradeoffs ($10.71$\,MB, $172$--$493$\,wafers/s on 2-thread CPUs).
+  \item \textbf{Zero-Leakage WM-811K 3-Way Lot-Aware Ablation:} We enforce asserted $0$-lot-overlap train/val/test splits across $60{,}519$ wafers and show that fail-preserving $64{\times}64$ resizing plus Class-Balanced Focal Loss~\cite{cui2019class} raises Defect-8 Macro-F1 to $0.9079 \pm 0.0054$ and \textit{Scratch} F1 by $+21.4$\,pt ($0.5880 \rightarrow 0.8018$).
+\end{itemize}
+
+\section{Related Work}
+\textbf{Wafer Map Defect Recognition.} Early systems extracted Radon-transform and geometric features for SVM classification on WM-811K~\cite{wu2015wafer}. Subsequent studies adopted CNNs~\cite{he2016deep}, deformable convolutions on MixedWM38~\cite{wang2020deformable}, and modern lightweight backbones such as ConvNeXt~\cite{liu2022convnet}. Because wafer patterns exhibit strong radial symmetry (\textit{Center}, \textit{Donut}, \textit{Edge-Ring}, \textit{Edge-Loc}), explicit coordinate encoding~\cite{liu2018intriguing} provides a natural inductive bias. However, most prior work reports single-seed accuracy on randomly split WM-811K without lot-level isolation or CPU INT8 deployment profiles.
+
+\textbf{Multi-Label Learning \& OOD Detection.} Multi-label defect recognition suffers from severe negative-positive imbalance, motivating Asymmetric Loss (ASL)~\cite{ridnik2021asymmetric} and Class-Balanced Focal Loss~\cite{cui2019class}. For OOD detection, classical post-hoc methods include Maximum Softmax/Sigmoid Probability (MSP)~\cite{hendrycks2017baseline}, ODIN input perturbation with temperature scaling~\cite{liang2018enhancing}, class-conditional Mahalanobis distance in penultimate feature space~\cite{lee2018simple}, MaxLogit~\cite{hendrycks2022scaling}, Energy score~\cite{liu2020energy}, and multi-label JointEnergy~\cite{wang2021can}. Crucially, these methods assume OOD samples exhibit \textit{lower} activation confidence than ID samples---an assumption violated when OOD inputs are \textit{higher-multiplicity compositions} of known defect primitives.
+
+\textbf{Edge Quantization \& Attribution.} Post-training static quantization (QDQ INT8)~\cite{jacob2018quantization} enables low-latency CPU execution in ONNX Runtime, while Grad-CAM~\cite{selvaraju2017gradcam} provides die-level spatial explanations for yield engineers. Temperature scaling~\cite{guo2017calibration} further calibrates output probabilities on held-out validation data without altering model weights.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_architecture.pdf}
+  \caption{End-to-end \textit{EdgeWafer-AD} pipeline. Discrete wafer maps are augmented with masked radial coordinates ($r, r^2$) and processed by a MaxPool-free ResNet-18 stem (\texttt{resnet18\_wafer}), branching into (3a) multi-label compound defect classification with $D_4$ TTA and Grad-CAM, (3b) validation-calibrated EDM OOD detection, and (3c) 256-sample calibrated Static QDQ INT8 CPU deployment under strictly asserted zero-leakage protocols.}
+  \label{fig:arch}
+\end{figure*}
+
+\section{Methodology}
+Fig.~\ref{fig:arch} illustrates the complete \textit{EdgeWafer-AD} architecture and deployment pipeline.
+
+\subsection{5-Channel Radial CoordConv \& Fail-Preserving Resizing}
+A discrete wafer map $W \in \{0, 1, 2\}^{H \times W}$ encodes background ($0$), passing dies ($1$), and failing dies ($2$). We construct a 5-channel tensor $X \in \mathbb{R}^{5 \times H \times W}$:
+\begin{equation}
+  X = \big[\,\mathbb{I}(W{=}0),\; \mathbb{I}(W{=}1),\; \mathbb{I}(W{=}2),\; r \odot m,\; r^2 \odot m\,\big],
+\end{equation}
+where $m = \mathbb{I}(W > 0)$ masks the circular wafer disk, $r(u,v) = \min(\sqrt{u^2 + v^2}, 1)$ for normalized coordinates $(u,v) \in [-1,1]^2$, and $r^2$ emphasizes radial curvature near wafer edges~\cite{liu2018intriguing}. Both radial channels are static constants folded into preprocessing, ensuring $100\%$ compatibility with Static QDQ INT8 quantization.
+
+For variable-size WM-811K wafers (ranging from $25{\times}25$ to $>100{\times}100$), standard nearest-neighbor downsampling to $52{\times}52$ frequently drops 1--2\,pixel \textit{Scratch} traces. We instead resize to $64{\times}64$ using \textbf{fail-preserving resizing}: the passing and background channels use area interpolation, whereas the failing-die channel blends adaptive max-pooling ($0.5$) and area interpolation ($0.5$) to preserve thin high-frequency defect strokes.
+
+\subsection{Wafer-Adapted ResNet-18 Stem \& Training Recipe}
+Standard ResNet-18~\cite{he2016deep} applies a $7{\times}7$ stride-2 convolution and $3{\times}3$ stride-2 max-pooling, reducing a $52{\times}52$ input to $13{\times}13$ before \texttt{layer1} and $2{\times}2$ at \texttt{layer4}. Our \texttt{resnet18\_wafer} replaces the stem with a $3{\times}3$ stride-2 convolution and \texttt{Identity} pooling, retaining a $4{\times}4$ spatial grid at \texttt{layer4} with virtually identical parameter count ($11.17$M vs.\ $11.19$M).
+
+Models train for $28$ epochs using AdamW ($\text{lr}=1.5{\times}10^{-3}$, weight decay $10^{-3}$, batch size $256$) with 2-epoch linear warmup, cosine decay, $D_4$ dihedral augmentation (random $90^\circ$ rotations and horizontal flips), and Model EMA (decay $0.995$). On multi-label MixedWM38, we optimize Asymmetric Loss~\cite{ridnik2021asymmetric} ($\gamma^{-}{=}2.0, \gamma^{+}{=}0.0, \text{clip}{=}0.05$); on single-label imbalanced WM-811K, we optimize Effective-Number Class-Balanced Focal Loss~\cite{cui2019class} ($\beta{=}0.999, \gamma{=}2.0$). At test time, $D_4$ 8$\times$ TTA averages logits across all eight dihedral symmetries of the wafer disk.
+
+\subsection{Expected Defect Multiplicity (EDM) for Compound OOD}
+Let $z(x) \in \mathbb{R}^C$ denote the $C{=}8$ defect logits for wafer $x$. In multi-label wafer inspection, ID wafers contain $k \in \{0, 1, 2\}$ overlapping defects, whereas unseen OOD excursions contain $k \ge 3$ overlapping defects. Standard OOD detectors expect OOD inputs to have \textit{lower} maximum confidence or \textit{higher} negative energy:
+\begin{align}
+  S_{\text{MSP}}^{\text{std}}(x) &= 1 - \max_c \sigma(z_c), \quad
+  S_{\text{MaxLogit}}^{\text{std}}(x) = -\max_c z_c, \\
+  S_{\text{JE}}^{\text{std}}(x) &= -\sum_{c=1}^{C} \operatorname{softplus}(z_c), \quad
+  S_{\text{LSE}}^{\text{std}}(x) = -\log\sum_{c=1}^{C} e^{z_c}.
+\end{align}
+When $k \ge 3$ familiar defect patterns coexist on the same wafer, multiple logits $z_c$ become strongly positive simultaneously. Consequently, cumulative energy $\sum_c \operatorname{softplus}(z_c)$ is \textit{larger} for OOD than for ID, severely inverting standard JointEnergy ($S_{\text{JE}}^{\text{std}}$ yields AUROC $0.2011$). Meanwhile, overlapping patterns slightly dilute the single peak logit, so max-based detectors (MSP, MaxLogit, ODIN, LSE-Energy) retain standard polarity only weakly ($\approx 0.68$--$0.69$ AUROC, $\approx 68\%$ FPR@95TPR). Even after sign alignment ($S_{\text{JE}}^{+} = +\sum_c \operatorname{softplus}(z_c)$), unbounded positive logits allow a single high-confidence 1-mix or 2-mix wafer to produce larger energy than a moderate-confidence 3-mix wafer.
+
+By contrast, \textbf{Expected Defect Multiplicity (EDM)} bounds each class contribution to $[0, 1]$ via validation-calibrated sigmoid probabilities:
+\begin{equation}
+  S_{\text{EDM}}(x) = \sum_{c=1}^{C} \sigma\!\left(\frac{z_c(x)}{T^*}\right),
+\end{equation}
+where $T^* \in [0.4, 2.0]$ minimizes multi-label negative log-likelihood strictly on the ID validation split~\cite{guo2017calibration}. Because each active defect saturates cleanly near $1.0$, $S_{\text{EDM}}(x)$ directly estimates expected defect cardinality---tightly concentrating ID wafers within $[0, 2]$ and pushing 3+/4-mix wafers above $2.2$--$3.8$ with minimal tail overlap.
+
+\subsection{Static QDQ INT8 Quantization \& Grad-CAM}
+We export trained PyTorch models to ONNX (opset 17) and apply Static QDQ INT8 quantization~\cite{jacob2018quantization} (\texttt{QInt8} weights, \texttt{QUInt8} activations) calibrated on $256$ ID validation wafers. All CPU latency and throughput benchmarks run single-wafer ($B{=}1$) on ONNX Runtime with \texttt{intra\_op\_num\_threads=2} and \texttt{inter\_op\_num\_threads=1} ($15$ warmup, $120$ timed runs). For operator interpretability, Grad-CAM~\cite{selvaraju2017gradcam} maps \texttt{layer4} activations onto failing dies in an interactive browser inspector.
+
+\section{Experimental Setup \& Leakage-Free Protocols}
+\textbf{MixedWM38~\cite{wang2020deformable}:} Contains $38{,}015$ wafer maps ($52{\times}52$) across $38$ patterns ($1$ normal, $8$ single, $13$ two-mix, $12$ three-mix, $4$ four-mix) over $8$ base defect classes. Following our zero-leakage protocol, all $17{,}000$ 3-mix and 4-mix wafers are strictly held out as unseen OOD. The remaining $21{,}015$ ID wafers ($0/1/2$-mix) are split $75\%/10\%/15\%$ into $15{,}761$ train, $2{,}101$ val, and $3{,}153$ test wafers per seed ($42, 123, 2026$), with four programmatic assertions verifying zero pairwise overlap and exact partition cardinality. OOD evaluation combines the $3{,}153$ ID test wafers and $17{,}000$ OOD wafers (OOD prevalence $= 0.8435$).
+
+\textbf{WM-811K~\cite{wu2015wafer}:} From $172{,}950$ labeled real-fab wafers spanning $10{,}762$ unique lots, we construct a working set of $60{,}519$ wafers comprising $100\%$ of all $25{,}519$ real defect wafers plus $35{,}000$ normal wafers. To eliminate lot-level leakage, we enforce a strict \textbf{3-Way Lot-Aware GroupSplit} ($70\%$ train / $10\%$ val / $20\%$ test) and programmatically assert $\text{Lots}_{\text{tr}} \cap \text{Lots}_{\text{va}} = \text{Lots}_{\text{tr}} \cap \text{Lots}_{\text{te}} = \text{Lots}_{\text{va}} \cap \text{Lots}_{\text{te}} = \emptyset$.
+
+\textbf{OOD Baselines \& Statistical Testing:} All 6 OOD methods share identical trained \texttt{resnet18\_wafer} checkpoints across seeds $\{42, 123, 2026\}$. For ODIN~\cite{liang2018enhancing}, we fix literature hyperparameters ($T_{\text{odin}}{=}1000, \varepsilon{=}0.0014$) without OOD tuning, compute float32 gradients with AMP disabled, and perturb \textit{only} the discrete wafer channels $X_{0:3}$ clamped to $[0,1]$ while preserving radial coordinates $X_{3:5}$. For Mahalanobis~\cite{lee2018simple}, we extract 512-D penultimate features strictly from ID training wafers, compute float64 means $\mu_k$ for all multi-label bitmask groups with count $\ge 20$, and form a shrunk shared covariance $\hat{\Sigma}_\lambda = (1{-}\lambda)\hat{\Sigma} + \lambda \frac{\operatorname{tr}(\hat{\Sigma})}{d} I_d$ ($\lambda{=}10^{-3}$). We evaluate both \texttt{d4\_tta} (primary) and \texttt{single\_pass} (appendix) protocols, reporting 3-seed Mean $\pm$ Std for AUROC, AUPR, and FPR@95TPR, plus stratified paired bootstrap ($B{=}1{,}000$, seed $2026$) 95\% CIs and one-sided $p$-values. All GPU experiments ran on Google Colab Tesla T4 (MixedWM38 stages and OOD baselines) and NVIDIA L4 (WM-811K Stage 4).
+
+\section{Results and Analysis}
+
+\subsection{Progressive Ablation \& 3-Seed Verification on MixedWM38}
+Table~\ref{tab:m0m4} details the progressive ablation from the v2 baseline ($M_0$) to our full v3 pipeline ($M_4$) on Seed~42. Adding 5-channel Radial CoordConv alone ($M_1$) improves validation F1 ($0.9871 \rightarrow 0.9897$) but requires the extended paper training recipe ($M_2$: 28\,ep Cosine+Warmup, Model EMA, ASL) to unlock a major test leap: ID Macro-F1 rises from $0.9713$ to $0.9892$ and the hardest minority class \textit{Near-full} jumps by $+12.07$\,pt ($0.8205 \rightarrow 0.9412$). Replacing the pooling stem with \texttt{resnet18\_wafer} ($M_3$) dramatically sharpens OOD separation, slashing FPR@95TPR by $10\times$ ($10.91\% \rightarrow 1.08\%$). Adding $D_4$ 8$\times$ TTA and validation-calibrated EDM ($M_4$, $T^*=0.44$) further lowers FPR@95TPR to $0.57\%$ ($0.9913$ AUROC), with a statistically significant paired bootstrap gain over $M_0$ ($\Delta = +0.0147$, 95\% CI $[+0.0051, +0.0288]$, $p = 0.0$).
+
+Across 3 seeds (Table~\ref{tab:3seed}), \texttt{resnet18\_wafer} consistently outperforms the v2 baseline across every metric: $D_4$-TTA Macro-F1 reaches $0.9892 \pm 0.0030$ ($+1.35$\,pt over v2's $0.9757$), Exact-Match reaches $0.9870 \pm 0.0005$, ONNX Static INT8 retains $0.9843 \pm 0.0048$, and unseen OOD FPR@95TPR drops by $96\%$ relative ($15.7\% \rightarrow 0.58\% \pm 0.02\%$). Mean 3-seed per-class F1 exceeds $0.989$ on 7 of 8 classes (\textit{Donut} $1.0000$, \textit{Center} $0.9993$, \textit{Loc} $0.9958$, \textit{Random} $0.9955$, \textit{Scratch} $0.9942$, \textit{Edge-Ring} $0.9920$, \textit{Edge-Loc} $0.9897$, \textit{Near-full} $0.9470$).
+
+\begin{table}[t]
+  \centering
+  \caption{Progressive Ablation ($M_0$--$M_4$) on MixedWM38 (Seed 42)}
+  \label{tab:m0m4}
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}clccccc@{}}
+    \toprule
+    \textbf{ID} & \textbf{Configuration} & \textbf{F1} & \textbf{Exact} & \textbf{NF-F1} & \textbf{AUROC} & \textbf{FPR95} \\
+    \midrule
+    $M_0$ & v2 Baseline (3-ch, 12ep, BCE) & 0.9713 & 0.9784 & 0.8205 & 0.9799 & 13.35\% \\
+    $M_1$ & + 5-ch Radial CoordConv & 0.9706 & 0.9756 & 0.8205 & 0.9782 & 15.76\% \\
+    $M_2$ & + 28ep Cosine/EMA + ASL & \textbf{0.9892} & \textbf{0.9879} & \textbf{0.9412} & 0.9854 & 10.91\% \\
+    $M_3$ & + \texttt{resnet18\_wafer} (No Pool) & 0.9889 & 0.9870 & \textbf{0.9412} & 0.9903 & 1.08\% \\
+    $M_4$ & + $D_4$ TTA + Val-Cal EDM & 0.9858 & 0.9873 & 0.9143 & \textbf{0.9913} & \textbf{0.57\%} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{MixedWM38 3-Seed Verification (Seeds 42 / 123 / 2026)}
+  \label{tab:3seed}
+  \setlength{\tabcolsep}{4.0pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    \textbf{Metric} & \textbf{v2 (ResNet-18)} & \textbf{v3 (\texttt{resnet18\_wafer})} \\
+    \midrule
+    Single-Pass ID Macro-F1 & $0.9757 \pm 0.0045$ & $\mathbf{0.9882 \pm 0.0057}$ \\
+    $D_4$ 8$\times$ TTA ID Macro-F1 & --- & $\mathbf{0.9892 \pm 0.0030}$ \\
+    ID Exact-Match Accuracy & $0.9745 \pm 0.0021$ & $\mathbf{0.9870 \pm 0.0005}$ \\
+    ONNX Static INT8 Macro-F1 & $0.9747 \pm 0.0058$ & $\mathbf{0.9843 \pm 0.0048}$ \\
+    Unseen OOD AUROC & $0.9755 \pm 0.0027$ & $\mathbf{0.9918 \pm 0.0005}$ \\
+    Unseen OOD FPR@95TPR $\downarrow$ & $15.7\% \pm 1.8\%$ & $\mathbf{0.58\% \pm 0.02\%}$ \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Comprehensive 6-Method OOD Detection Benchmark}
+Table~\ref{tab:ood} and Fig.~\ref{fig:ood} compare all six OOD detectors across 3 seeds under $D_4$ 8$\times$ TTA (primary) alongside single-pass results. Three empirical findings emerge:
+
+\begin{enumerate}
+  \item \textbf{Polarity Inversion in Sum-Based Energy \& Weak Max-Based Separation:} Under standard literature polarity (lower confidence $=$ OOD), sum-based JointEnergy (\texttt{joint\_energy\_std}) suffers severe polarity inversion (AUROC $0.2011 \pm 0.0100$, FPR95 $99.57\%$), confirming that 3+/4-mix wafers trigger \textit{higher} cumulative logit energy than 0--2-mix ID wafers. Max-based detectors (\texttt{msp\_std}, \texttt{maxlogit\_std}, \texttt{odin\_std}, \texttt{lse\_energy\_std}) retain standard polarity weakly ($0.6812$--$0.6948$ AUROC) because overlapping defects slightly dampen the single highest logit, yet still incur unusable $67.72\%$--$68.32\%$ false-alarm rates at $95\%$ TPR.
+  \item \textbf{EDM Outperforms Both Sign-Aligned Energy and Feature-Space Mahalanobis:} Reversing polarity lifts \texttt{joint\_energy\_pos} to $0.7989 \pm 0.0100$ AUROC ($0.9466$ AUPR), but unbounded logits leave its FPR@95TPR at $52.36\% \pm 1.31\%$. Feature-space Mahalanobis is a strong runner-up ($0.9888 \pm 0.0014$ AUROC, $0.9975$ AUPR, $4.09\% \pm 0.86\%$ FPR95), requiring covariance inversion over $512$-D training features. By bounding each defect's contribution through calibrated sigmoids, \textbf{EDM} achieves the best performance on every metric ($0.9918 \pm 0.0005$ AUROC, $0.9985 \pm 0.0001$ AUPR, $0.58\% \pm 0.02\%$ FPR95---a $7\times$ reduction in false alarms over Mahalanobis), with statistically significant stratified paired bootstrap gains on Seed~42 over \texttt{joint\_energy\_pos} ($\Delta\text{AUROC}=+0.1998$, $\Delta\text{FPR95}=-53.30$\,pt, $p=0.0$) and \texttt{mahalanobis} ($\Delta\text{AUROC}=+0.0025$, 95\% CI $[+0.0009, +0.0043]$, $p=0.003$; $\Delta\text{FPR95}=-3.71$\,pt, 95\% CI $[-4.50, -2.95]$, $p=0.0$).
+  \item \textbf{Single-Pass Consistency \& ODIN Discrete-Map Limitation:} Removing $D_4$ TTA (\texttt{single\_pass}) preserves the exact ranking and widens EDM's margin over Mahalanobis: EDM reaches $0.9910 \pm 0.0005$ AUROC / $0.84\% \pm 0.04\%$ FPR95 vs.\ \texttt{mahalanobis} ($0.9745 \pm 0.0042$ / $5.87\% \pm 0.53\%$; bootstrap $\Delta\text{AUROC}=+0.0170$, $\Delta\text{FPR95}=-4.75$\,pt, $p=0.0$) and \texttt{joint\_energy\_pos} ($0.7956 \pm 0.0122$ / $53.02\% \pm 1.10\%$). Moreover, ODIN's gradient perturbation ($\varepsilon=0.0014$) offers negligible gain over MSP ($0.6948$ vs.\ $0.6941$ AUROC) on discrete binary/ternary wafer channels, because tiny continuous perturbations on one-hot die grids do not correspond to physically meaningful wafer variations.
+\end{enumerate}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_ood_comparison.pdf}
+  \caption{Unseen 3+/4-mix OOD detection on MixedWM38 ($3{,}153$ ID vs.\ $17{,}000$ OOD, $D_4$ 8$\times$ TTA). (a) ROC curves on Seed~42 annotated with 3-seed mean AUROC / FPR@95TPR. (b--c) Score distributions comparing EDM against sign-aligned JointEnergy (+): EDM's bounded sigmoid sum tightly separates 0--2-mix ID wafers from 3+/4-mix OOD wafers, eliminating the heavy upper tail seen in unbounded softplus energy.}
+  \label{fig:ood}
+\end{figure*}
+
+\begin{table}[t]
+  \centering
+  \caption{3-Seed Unseen OOD Detection Benchmark on MixedWM38 ($D_4$ 8$\times$ TTA; Prevalence $= 0.8435$). Best in \textbf{bold}.}
+  \label{tab:ood}
+  \setlength{\tabcolsep}{3.0pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    \textbf{Method (Polarity)} & \textbf{AUROC $\uparrow$} & \textbf{AUPR $\uparrow$} & \textbf{FPR@95 $\downarrow$} \\
+    \midrule
+    \multicolumn{4}{@{}l}{\textit{Standard Literature Polarity (Lower Confidence = OOD)}} \\
+    MSP (\texttt{msp\_std})~\cite{hendrycks2017baseline} & $0.6941 \pm 0.0123$ & $0.8704 \pm 0.0026$ & $68.32\% \pm 1.72\%$ \\
+    MaxLogit (\texttt{maxlogit\_std})~\cite{hendrycks2022scaling} & $0.6941 \pm 0.0123$ & $0.8704 \pm 0.0026$ & $68.24\% \pm 1.60\%$ \\
+    ODIN (\texttt{odin\_std})~\cite{liang2018enhancing} & $0.6948 \pm 0.0128$ & $0.8707 \pm 0.0027$ & $68.10\% \pm 1.60\%$ \\
+    LSE-Energy (\texttt{lse\_std})~\cite{liu2020energy} & $0.6812 \pm 0.0113$ & $0.8638 \pm 0.0028$ & $67.72\% \pm 1.73\%$ \\
+    JointEnergy (\texttt{je\_std})~\cite{wang2021can} & $0.2011 \pm 0.0100$ & $0.7075 \pm 0.0029$ & $99.57\% \pm 0.32\%$ \\
+    \midrule
+    \multicolumn{4}{@{}l}{\textit{Sign-Aligned (+) Polarity \& Feature-Space Baselines}} \\
+    MSP (\texttt{msp\_pos}) & $0.3059 \pm 0.0123$ & $0.7376 \pm 0.0036$ & $87.85\% \pm 0.68\%$ \\
+    MaxLogit (\texttt{maxlogit\_pos}) & $0.3059 \pm 0.0123$ & $0.7376 \pm 0.0035$ & $87.85\% \pm 0.68\%$ \\
+    ODIN (\texttt{odin\_pos}) & $0.3052 \pm 0.0128$ & $0.7374 \pm 0.0037$ & $87.82\% \pm 0.77\%$ \\
+    LSE-Energy (\texttt{lse\_pos}) & $0.3188 \pm 0.0113$ & $0.7403 \pm 0.0033$ & $86.88\% \pm 0.40\%$ \\
+    JointEnergy (\texttt{je\_pos})~\cite{wang2021can} & $0.7989 \pm 0.0100$ & $0.9466 \pm 0.0035$ & $52.36\% \pm 1.31\%$ \\
+    Mahalanobis~\cite{lee2018simple} & $0.9888 \pm 0.0014$ & $0.9975 \pm 0.0005$ & $4.09\% \pm 0.86\%$ \\
+    \midrule
+    \textbf{EDM (Ours, Val-Cal)} & $\mathbf{0.9918 \pm 0.0005}$ & $\mathbf{0.9985 \pm 0.0001}$ & $\mathbf{0.58\% \pm 0.02\%}$ \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Backbone Speed--Accuracy--Size Pareto Frontier}
+Table~\ref{tab:pareto} and Fig.~\ref{fig:pareto} compare four backbones exported to ONNX FP32 and Static QDQ INT8 on 2-thread CPUs (Colab T4 VM, Seed~42). Static INT8 cuts model size by $72.7\%$--$74.9\%$ across all backbones with virtually zero F1 degradation ($\le 0.003$ drop). The Pareto frontier reveals a clear operational tradeoff:
+\begin{itemize}
+  \item \textbf{Maximum OOD Precision:} \texttt{resnet18\_wafer} delivers the highest INT8 Single-Pass F1 ($0.9788$), highest $D_4$-TTA F1 ($0.9858$), and $9\times$ lower OOD FPR@95TPR than standard \texttt{resnet18} ($0.57\%$ vs.\ $5.17\%$). Removing the stem MaxPool increases spatial feature-map FLOPs, lowering T4-VM CPU throughput to $171.9$\,wafers/s ($5.82$\,ms); however, on the newer L4-VM host CPU (Stage~4), the same $10.71$\,MB \texttt{resnet18\_wafer} INT8 model runs at \textbf{$492.8$\,wafers/s} ($2.03$\,ms, $3.09\times$ speedup over FP32).
+  \item \textbf{Maximum CPU Speed:} Standard \texttt{resnet18} achieves $452.3$\,wafers/s ($2.21$\,ms) on T4-VM CPU at $10.72$\,MB, while \texttt{convnext\_atto} achieves the smallest footprint ($3.53$\,MB) and fastest speed ($546.7$\,wafers/s) but suffers severely on OOD detection ($0.8941$ AUROC, $60.23\%$ FPR95) and shows no INT8 speedup ($0.83\times$) due to unquantized LayerNorm/depthwise ops.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig3_pareto_frontier.pdf}
+  \caption{4-Backbone ONNX FP32 (hollow) vs.\ Static QDQ INT8 (filled) Pareto frontier on 2-thread T4-VM CPU. Bubble area scales with model size (MB).}
+  \label{fig:pareto}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Backbone Pareto Frontier on MixedWM38 (Seed 42, 2-Thread T4-VM CPU ONNX)}
+  \label{tab:pareto}
+  \setlength{\tabcolsep}{3.0pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    \textbf{Backbone} & \textbf{INT8 Size} & \textbf{w/s (Spd)} & \textbf{INT8 F1} & \textbf{TTA F1} & \textbf{OOD FPR95} \\
+    \midrule
+    \texttt{resnet18} & 10.72\,MB & 452.3 (2.25$\times$) & 0.9727 & 0.9820 & 5.17\% \\
+    \texttt{resnet18\_wafer} & 10.71\,MB & 171.9 (1.95$\times$) & \textbf{0.9788} & \textbf{0.9858} & \textbf{0.57\%} \\
+    \texttt{resnet34} & 20.40\,MB & 229.4 (3.67$\times$) & 0.9697 & 0.9832 & 2.92\% \\
+    \texttt{convnext\_atto} & \textbf{3.53\,MB} & \textbf{546.7} (0.83$\times$) & 0.9605 & 0.9788 & 60.23\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Real-World WM-811K 3-Way Lot-Aware Ablation}
+Table~\ref{tab:wm811k} and Fig.~\ref{fig:wm811k} summarize our zero-leakage evaluation on real-fab WM-811K ($172{,}950$ labeled wafers across $10{,}762$ unique lots; $60{,}519$-wafer working set). Under v2, naive random splitting leaked $5{,}873$ lots across train/test and inflated Defect-8 Macro-F1 by $+1.25$\,pt ($0.8563$ vs.\ $0.8438$). Enforcing a strict 3-way Lot-Aware GroupSplit ($0$ overlap across train/val/test), our progressive ablation reveals an important interaction: fail-preserving $64{\times}64$ resizing alone ($W_1$) does not converge in 8 epochs ($0.8508$), but once paired with 5-channel Radial CoordConv, 28-epoch Cosine/EMA, and Class-Balanced Focal Loss ($W_2$), Defect-8 F1 leaps to $0.8958$ and \textit{Scratch} F1 jumps from $0.5880$ to $0.7935$. Upgrading to \texttt{resnet18\_wafer} + $D_4$ TTA ($W_3$) pushes Seed-42 \textit{Scratch} F1 to $0.8138$ (bootstrap vs.\ $W_0$: Defect-8 $\Delta = +0.0480$, 95\% CI $[+0.0336, +0.0633]$, $p = 0.0$).
+
+Across 3 seeds, $W_3$ achieves $95.86\% \pm 0.26\%$ accuracy, $\mathbf{0.9158 \pm 0.0047}$ All-9 Macro-F1, and $\mathbf{0.9079 \pm 0.0054}$ Defect-8 Macro-F1, with strong minority-class gains (\textit{Scratch} $0.8018$, \textit{Loc} $0.8362$, \textit{Donut} $0.8790$, \textit{Edge-Loc} $0.8999$, \textit{Random} $0.9412$, \textit{Center} $0.9544$, \textit{Near-full} $0.9648$, \textit{none} $0.9788$, \textit{Edge-Ring} $0.9860$). Exporting $W_3$ (Seed~42) to Static QDQ INT8 retains $0.8948$ Defect-8 F1 (slightly higher than FP32's $0.8925$) at $10.71$\,MB and $492.8$\,wafers/s ($3.09\times$ speedup on L4-VM 2-thread CPU).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_wm811k_lot_aware.pdf}
+  \caption{Real-fab WM-811K 3-Way Lot-Aware evaluation ($60{,}519$ wafers, $0$ lot overlap). (a) Progressive ablation $W_0 \rightarrow W_3$ highlights the $+21.4$\,pt jump on \textit{Scratch} F1 ($0.5880 \rightarrow 0.8018$). (b) Comparison of naive random split inflation ($5{,}873$ leaked lots) against v3 zero-leakage PyTorch and ONNX INT8 gains.}
+  \label{fig:wm811k}
+\end{figure*}
+
+\begin{table}[t]
+  \centering
+  \caption{WM-811K 3-Way Lot-Aware Ablation ($0$ Lot Overlap)}
+  \label{tab:wm811k}
+  \setlength{\tabcolsep}{3.0pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}clcccc@{}}
+    \toprule
+    \textbf{ID} & \textbf{Configuration} & \textbf{All-9} & \textbf{Def-8} & \textbf{Scratch} & \textbf{Loc} \\
+    \midrule
+    $W_0$ & v2 Baseline ($52^2$ near., 8ep) & 0.8660 & 0.8535 & 0.5880 & 0.7868 \\
+    $W_1$ & + Fail-Preserving $64^2$ Resize & 0.8640 & 0.8508 & 0.5263 & 0.7768 \\
+    $W_2$ & + 5-ch Radial + 28ep + CB-Focal & 0.9050 & 0.8958 & 0.7935 & 0.8299 \\
+    $W_3$ & + \texttt{resnet18\_wafer} + $D_4$ TTA (s42) & 0.9104 & 0.9018 & \textbf{0.8138} & 0.8220 \\
+    \midrule
+    $W_3$ & \textbf{3-Seed Mean (42/123/2026)} & \textbf{0.9158} & \textbf{0.9079} & 0.8018 & \textbf{0.8362} \\
+    $W_3$ & ONNX INT8 ($492.8$\,w/s, 10.71\,MB) & 0.9040 & 0.8948 & --- & --- \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\section{Discussion, Limitations, and Threats to Validity}
+To maintain strict scientific candor, we highlight four limitations of this study:
+\begin{enumerate}
+  \item \textbf{Public Benchmarks vs.\ Production Fabs:} Both MixedWM38 and WM-811K are public historical benchmarks; we have not validated EdgeWafer-AD in a closed-loop semiconductor fab with live tool drift, recipe changes, or wafer-size transitions.
+  \item \textbf{Compositional vs.\ Novel-Primitive OOD:} Our MixedWM38 OOD split tests \textit{compositional shift} (unseen 3+/4-mix combinations of 8 known primitives). EDM exploits defect cardinality and is therefore tailored to multi-defect compounding; detecting an entirely novel \textit{single-class} morphological defect (cardinality $=1$) would require combining EDM with feature-space detectors such as Mahalanobis.
+  \item \textbf{Discrete-Grid Limits of Input-Perturbation OOD:} ODIN's gradient-based pixel perturbation assumes continuous natural image intensities. On one-hot discrete wafer maps, clamping $\varepsilon=0.0014$ perturbations yields negligible separation gain over MSP while incurring $2\times$ inference cost.
+  \item \textbf{CPU Microarchitecture Sensitivity:} Identical \texttt{resnet18\_wafer} INT8 graphs ran at $171.9$\,wafers/s on T4-VM host CPUs (Stage~2) vs.\ $492.8$\,wafers/s on L4-VM host CPUs (Stage~4) due to AVX-512 VNNI support. Production latency budgets must therefore be profiled on target edge silicon.
+\end{enumerate}
+
+\section{Conclusion}
+We presented \textit{EdgeWafer-AD}, an empirical and edge-deployment systems study addressing spatial resolution loss, compositional OOD polarity inversion, CPU INT8 compression, and lot-level leakage in wafer map inspection. Across 3 seeds and two public benchmarks, pairing 5-channel Radial CoordConv with a MaxPool-free ResNet-18 stem, Asymmetric/Class-Balanced losses, and validation-calibrated EDM achieves $0.9892$ MixedWM38 Macro-F1, $0.9918$ unseen-combination OOD AUROC ($0.58\%$ FPR@95TPR), $10.71$\,MB Static QDQ INT8 edge models, and $0.9079$ zero-leakage WM-811K Defect-8 Macro-F1 ($+21.4$\,pt on \textit{Scratch}). All training scripts, JSON artifacts, tests, and interactive visualizers are released openly to support reproducible wafer-inspection research.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
